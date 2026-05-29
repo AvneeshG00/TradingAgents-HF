@@ -8,6 +8,8 @@ from .analysts.sentiment_analyst import (
     create_sentiment_analyst,
     create_social_media_analyst,  # deprecated alias kept for back-compat
 )
+from .analysts.regime_analyst import create_regime_analyst
+from .analysts.microstructure_analyst import create_microstructure_analyst
 
 from .researchers.bear_researcher import create_bear_researcher
 from .researchers.bull_researcher import create_bull_researcher
@@ -15,9 +17,11 @@ from .researchers.bull_researcher import create_bull_researcher
 from .risk_mgmt.aggressive_debator import create_aggressive_debator
 from .risk_mgmt.conservative_debator import create_conservative_debator
 from .risk_mgmt.neutral_debator import create_neutral_debator
+from .risk_mgmt.circuit_breakers import create_circuit_breaker
 
 from .managers.research_manager import create_research_manager
 from .managers.portfolio_manager import create_portfolio_manager
+from .managers.signal_aggregator import create_signal_aggregator
 
 from .trader.trader import create_trader
 
@@ -39,4 +43,9 @@ __all__ = [
     "create_sentiment_analyst",
     "create_social_media_analyst",  # deprecated; will be removed in a future version
     "create_trader",
+    # New hedge fund extensions
+    "create_regime_analyst",
+    "create_microstructure_analyst",
+    "create_signal_aggregator",
+    "create_circuit_breaker",
 ]

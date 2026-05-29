@@ -17,6 +17,12 @@ _ENV_OVERRIDES = {
     "TRADINGAGENTS_MAX_RISK_ROUNDS":      "max_risk_discuss_rounds",
     "TRADINGAGENTS_CHECKPOINT_ENABLED":   "checkpoint_enabled",
     "TRADINGAGENTS_BENCHMARK_TICKER":     "benchmark_ticker",
+    "TRADINGAGENTS_INTRADAY_MODE":        "intraday_mode",
+    "TRADINGAGENTS_TARGET_TICKER":        "target_ticker",
+    "TRADINGAGENTS_KELLY_FRACTION":       "kelly_fraction",
+    "TRADINGAGENTS_MAX_POSITION_PCT":     "max_position_pct",
+    "TRADINGAGENTS_DAILY_LOSS_LIMIT":     "daily_loss_limit_pct",
+    "TRADINGAGENTS_MIN_CONFIDENCE":       "min_signal_confidence",
 }
 
 
@@ -43,6 +49,26 @@ def _apply_env_overrides(config: dict) -> dict:
 
 DEFAULT_CONFIG = _apply_env_overrides({
     "project_dir": os.path.abspath(os.path.join(os.path.dirname(__file__), ".")),
+    # ── Intraday / SPY mode ──────────────────────────────────────────────────
+    "intraday_mode": False,
+    "target_ticker": "SPY",
+    "intraday_session_filter": None,
+    # ── Position sizing ──────────────────────────────────────────────────────
+    "kelly_fraction": 0.25,
+    "max_position_pct": 0.10,
+    "daily_loss_limit_pct": 0.025,
+    "min_signal_confidence": 0.30,
+    # ── Multi-model routing ──────────────────────────────────────────────────
+    "multi_model_routing": {
+        "deep_analysis_provider": "anthropic",
+        "deep_analysis_model": "claude-opus-4-6",
+        "fast_classification_provider": "google",
+        "fast_classification_model": "gemini-2.0-flash",
+        "balanced_provider": "anthropic",
+        "balanced_model": "claude-sonnet-4-6",
+        "realtime_provider": "openai",
+        "realtime_model": "gpt-4o-mini",
+    },
     "results_dir": os.getenv("TRADINGAGENTS_RESULTS_DIR", os.path.join(_TRADINGAGENTS_HOME, "logs")),
     "data_cache_dir": os.getenv("TRADINGAGENTS_CACHE_DIR", os.path.join(_TRADINGAGENTS_HOME, "cache")),
     "memory_log_path": os.getenv("TRADINGAGENTS_MEMORY_LOG_PATH", os.path.join(_TRADINGAGENTS_HOME, "memory", "trading_memory.md")),
@@ -52,7 +78,7 @@ DEFAULT_CONFIG = _apply_env_overrides({
     "memory_log_max_entries": None,
     # LLM settings
     "llm_provider": "openai",
-    "deep_think_llm": "gpt-5.4",
+    "deep_think_llm": "gpt-5.4-mini",
     "quick_think_llm": "gpt-5.4-mini",
     # When None, each provider's client falls back to its own default endpoint
     # (api.openai.com for OpenAI, generativelanguage.googleapis.com for Gemini, ...).

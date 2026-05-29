@@ -1,6 +1,6 @@
 # TradingAgents/graph/propagation.py
 
-from typing import Dict, Any, List, Optional
+from typing import Any, Dict, List, Optional
 from tradingagents.agents.utils.agent_states import (
     AgentState,
     InvestDebateState,
@@ -21,6 +21,8 @@ class Propagator:
         trade_date: str,
         asset_type: str = "stock",
         past_context: str = "",
+        intraday_mode: bool = False,
+        portfolio_state: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         """Create the initial state for the agent graph."""
         return {
@@ -29,6 +31,8 @@ class Propagator:
             "asset_type": asset_type,
             "trade_date": str(trade_date),
             "past_context": past_context,
+            "intraday_mode": intraday_mode,
+            "portfolio_state": portfolio_state or {"daily_pnl_pct": 0.0, "open_positions": 0},
             "investment_debate_state": InvestDebateState(
                 {
                     "bull_history": "",
@@ -57,6 +61,14 @@ class Propagator:
             "fundamentals_report": "",
             "sentiment_report": "",
             "news_report": "",
+            # New fields — initialized empty; filled by respective nodes
+            "regime_report": "",
+            "regime_data": {},
+            "microstructure_report": "",
+            "microstructure_data": {},
+            "meta_signal": {},
+            "signal_aggregation_report": "",
+            "circuit_breaker_result": {},
         }
 
     def get_graph_args(self, callbacks: Optional[List] = None) -> Dict[str, Any]:

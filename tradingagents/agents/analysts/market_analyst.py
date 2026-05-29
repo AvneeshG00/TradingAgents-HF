@@ -8,22 +8,59 @@ from tradingagents.agents.utils.agent_utils import (
 from tradingagents.dataflows.config import get_config
 
 
+_SPY_CONTEXT = """
+INSTRUMENT CONTEXT: You are analyzing SPY (SPDR S&P 500 ETF Trust), the most liquid ETF in the world tracking the S&P 500 index.
+
+Key SPY-specific factors to always consider:
+- SPY tracks ~500 large-cap US stocks; it is a macro instrument, not a single company story
+- Options market on SPY is enormous — 0DTE (same-day expiry) options create gamma hedging flows that can amplify intraday moves
+- SPY is highly correlated with ES futures (S&P 500 futures) — any divergence is temporary and quickly arbitraged
+- Intraday seasonality matters: first 30 minutes are highest volatility, midday is lowest, last 30 minutes often see institutional positioning
+- Fed statements, CPI, NFP, and other macro releases are the primary fundamental drivers
+- The VIX (CBOE Volatility Index) is the primary fear gauge — always factor VIX level and direction into your analysis
+
+Additional technical signals to assess:
+- Opening Range Breakout: Is price above the first 30-min high (bullish) or below the first 30-min low (bearish)?
+- Bollinger Band Width: If BB width is in the bottom 20th percentile of recent history, flag a "squeeze — breakout pending"
+- Intraday Session: Midday (12:00-14:00) is historically lower volume and more mean-reverting; morning/close sessions favor momentum
+"""
+
+
+def _build_spy_regime_context(state: dict) -> str:
+    """Pull regime and microstructure summaries from state for prompt injection."""
+    parts = []
+    regime_report = state.get("regime_report", "")
+    micro_report = state.get("microstructure_report", "")
+    if regime_report:
+        parts.append(f"[REGIME CONTEXT]: {regime_report}")
+    if micro_report:
+        first_lines = "\n".join(micro_report.split("\n")[:6])
+        parts.append(f"[MICROSTRUCTURE]: {first_lines}")
+    return "\n\n".join(parts) if parts else ""
+
+
 def create_market_analyst(llm):
 
     def market_analyst_node(state):
         current_date = state["trade_date"]
         asset_type = state.get("asset_type", "stock")
-        instrument_context = build_instrument_context(
-            state["company_of_interest"], asset_type
-        )
+        ticker = state.get("company_of_interest", "")
+        instrument_context = build_instrument_context(ticker, asset_type)
+        intraday_mode = state.get("intraday_mode", False)
 
         tools = [
             get_stock_data,
             get_indicators,
         ]
 
+        # Prepend SPY-specific context when ticker is SPY or in intraday mode
+        spy_prefix = ""
+        if ticker.upper() == "SPY" or intraday_mode:
+            spy_prefix = _SPY_CONTEXT + "\n\n" + _build_spy_regime_context(state) + "\n\n"
+
         system_message = (
-            """You are a trading assistant tasked with analyzing financial markets. Your role is to select the **most relevant indicators** for a given market condition or trading strategy from the following list. The goal is to choose up to **8 indicators** that provide complementary insights without redundancy. Categories and each category's indicators are:
+            spy_prefix
+            + """You are a trading assistant tasked with analyzing financial markets. Your role is to select the **most relevant indicators** for a given market condition or trading strategy from the following list. The goal is to choose up to **8 indicators** that provide complementary insights without redundancy. Categories and each category's indicators are:
 
 Moving Averages:
 - close_50_sma: 50 SMA: A medium-term trend indicator. Usage: Identify trend direction and serve as dynamic support/resistance. Tips: It lags price; combine with faster indicators for timely signals.

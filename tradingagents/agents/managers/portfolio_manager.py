@@ -39,10 +39,43 @@ def create_portfolio_manager(llm):
             else ""
         )
 
+        # ── Hedge fund extension: include meta-signal and circuit breaker context ──
+        meta_signal = state.get("meta_signal", {})
+        cb_result = state.get("circuit_breaker_result", {})
+        regime_report = state.get("regime_report", "")
+        signal_agg_report = state.get("signal_aggregation_report", "")
+
+        meta_context = ""
+        if meta_signal:
+            meta_context = (
+                "\n**Quantitative Signal Aggregation:**\n"
+                f"- Direction: {meta_signal.get('direction', 'N/A')}\n"
+                f"- Aggregate Score: {meta_signal.get('aggregate_score', 0):.3f}\n"
+                f"- Regime: {meta_signal.get('regime', 'N/A')}\n"
+                f"- Position Size Scalar: {meta_signal.get('position_size_scalar', 0):.2f}x\n"
+                f"- Active Signal Count: {meta_signal.get('signal_count', 0)}\n"
+            )
+
+        cb_context = ""
+        if cb_result:
+            status = "APPROVED" if cb_result.get("approved") else "BLOCKED"
+            cb_context = (
+                f"\n**Circuit Breaker Status: {status}**\n"
+                f"- Reason: {cb_result.get('reason', 'N/A')}\n"
+                f"- Adjusted Size: {cb_result.get('adjusted_size', 0):.2%} of capital\n"
+            )
+            if not cb_result.get("approved"):
+                cb_context += (
+                    "\n> IMPORTANT: The circuit breaker has BLOCKED this trade. "
+                    "You must reflect this in your decision (HOLD or FLAT).\n"
+                )
+
+        regime_context = f"\n**Market Regime:**\n{regime_report}\n" if regime_report else ""
+
         prompt = f"""As the Portfolio Manager, synthesize the risk analysts' debate and deliver the final trading decision.
 
 {instrument_context}
-
+{regime_context}
 ---
 
 **Rating Scale** (use exactly one):
@@ -55,13 +88,14 @@ def create_portfolio_manager(llm):
 **Context:**
 - Research Manager's investment plan: **{research_plan}**
 - Trader's transaction proposal: **{trader_plan}**
-{lessons_line}
+{lessons_line}{meta_context}{cb_context}
 **Risk Analysts Debate History:**
 {history}
 
 ---
 
-Be decisive and ground every conclusion in specific evidence from the analysts.{get_language_instruction()}"""
+Be decisive and ground every conclusion in specific evidence from the analysts.
+When the circuit breaker is BLOCKED, you must output a HOLD decision.{get_language_instruction()}"""
 
         final_trade_decision = invoke_structured_or_freetext(
             structured_llm,

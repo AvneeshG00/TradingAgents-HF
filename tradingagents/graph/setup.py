@@ -21,6 +21,7 @@ class GraphSetup:
         tool_nodes: Dict[str, ToolNode],
         conditional_logic: ConditionalLogic,
         analyst_concurrency_limit: int = 1,
+        hf_config: Dict[str, Any] | None = None,
     ):
         """Initialize with required components."""
         self.quick_thinking_llm = quick_thinking_llm
@@ -28,6 +29,7 @@ class GraphSetup:
         self.tool_nodes = tool_nodes
         self.conditional_logic = conditional_logic
         self.analyst_concurrency_limit = analyst_concurrency_limit
+        self.hf_config = hf_config or {}
 
     def setup_graph(
         self, selected_analysts=["market", "social", "news", "fundamentals"]
@@ -53,6 +55,12 @@ class GraphSetup:
             "fundamentals": lambda: create_fundamentals_analyst(self.quick_thinking_llm),
         }
 
+        # ── New: hedge fund extension nodes (computation-only, no LLM) ────────
+        regime_analyst_node = create_regime_analyst()
+        microstructure_analyst_node = create_microstructure_analyst()
+        signal_aggregator_node = create_signal_aggregator()
+        circuit_breaker_node = create_circuit_breaker(self.hf_config)
+
         # Create researcher and manager nodes
         bull_researcher_node = create_bull_researcher(self.quick_thinking_llm)
         bear_researcher_node = create_bear_researcher(self.quick_thinking_llm)
@@ -68,6 +76,10 @@ class GraphSetup:
         # Create workflow
         workflow = StateGraph(AgentState)
 
+        # ── New nodes inserted at start and before Portfolio Manager ──────────
+        workflow.add_node("Regime Analyst", regime_analyst_node)
+        workflow.add_node("Microstructure Analyst", microstructure_analyst_node)
+
         # Add analyst nodes to the graph
         for spec in plan.specs:
             workflow.add_node(spec.agent_node, analyst_factories[spec.key]())
@@ -82,11 +94,15 @@ class GraphSetup:
         workflow.add_node("Aggressive Analyst", aggressive_analyst)
         workflow.add_node("Neutral Analyst", neutral_analyst)
         workflow.add_node("Conservative Analyst", conservative_analyst)
+        workflow.add_node("Signal Aggregator", signal_aggregator_node)
+        workflow.add_node("Circuit Breaker", circuit_breaker_node)
         workflow.add_node("Portfolio Manager", portfolio_manager_node)
 
-        # Define edges
-        # Start with the first analyst
-        workflow.add_edge(START, plan.specs[0].agent_node)
+        # ── Edges ─────────────────────────────────────────────────────────────
+        # 1. Regime → Microstructure → first analyst (both are fast, no LLM)
+        workflow.add_edge(START, "Regime Analyst")
+        workflow.add_edge("Regime Analyst", "Microstructure Analyst")
+        workflow.add_edge("Microstructure Analyst", plan.specs[0].agent_node)
 
         # Connect analysts in sequence
         for i, spec in enumerate(plan.specs):
@@ -132,7 +148,7 @@ class GraphSetup:
             self.conditional_logic.should_continue_risk_analysis,
             {
                 "Conservative Analyst": "Conservative Analyst",
-                "Portfolio Manager": "Portfolio Manager",
+                "Signal Aggregator": "Signal Aggregator",
             },
         )
         workflow.add_conditional_edges(
@@ -140,7 +156,7 @@ class GraphSetup:
             self.conditional_logic.should_continue_risk_analysis,
             {
                 "Neutral Analyst": "Neutral Analyst",
-                "Portfolio Manager": "Portfolio Manager",
+                "Signal Aggregator": "Signal Aggregator",
             },
         )
         workflow.add_conditional_edges(
@@ -148,10 +164,13 @@ class GraphSetup:
             self.conditional_logic.should_continue_risk_analysis,
             {
                 "Aggressive Analyst": "Aggressive Analyst",
-                "Portfolio Manager": "Portfolio Manager",
+                "Signal Aggregator": "Signal Aggregator",
             },
         )
 
+        # Signal Aggregator → Circuit Breaker → Portfolio Manager
+        workflow.add_edge("Signal Aggregator", "Circuit Breaker")
+        workflow.add_edge("Circuit Breaker", "Portfolio Manager")
         workflow.add_edge("Portfolio Manager", END)
 
         return workflow

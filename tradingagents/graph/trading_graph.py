@@ -115,6 +115,7 @@ class TradingAgentsGraph:
             self.tool_nodes,
             self.conditional_logic,
             analyst_concurrency_limit=self.config.get("analyst_concurrency_limit", 1),
+            hf_config=self.config,
         )
 
         self.propagator = Propagator(
@@ -337,8 +338,13 @@ class TradingAgentsGraph:
         """Execute the graph and write the resulting state to disk and memory log."""
         # Initialize state — inject memory log context for PM.
         past_context = self.memory_log.get_past_context(company_name)
+        intraday_mode = self.config.get("intraday_mode", False)
         init_agent_state = self.propagator.create_initial_state(
-            company_name, trade_date, asset_type=asset_type, past_context=past_context
+            company_name,
+            trade_date,
+            asset_type=asset_type,
+            past_context=past_context,
+            intraday_mode=intraday_mode,
         )
         args = self.propagator.get_graph_args()
 
@@ -393,6 +399,13 @@ class TradingAgentsGraph:
             "sentiment_report": final_state["sentiment_report"],
             "news_report": final_state["news_report"],
             "fundamentals_report": final_state["fundamentals_report"],
+            # New hedge-fund extension fields
+            "regime_report": final_state.get("regime_report", ""),
+            "regime_data": final_state.get("regime_data", {}),
+            "microstructure_report": final_state.get("microstructure_report", ""),
+            "signal_aggregation_report": final_state.get("signal_aggregation_report", ""),
+            "meta_signal": final_state.get("meta_signal", {}),
+            "circuit_breaker_result": final_state.get("circuit_breaker_result", {}),
             "investment_debate_state": {
                 "bull_history": final_state["investment_debate_state"]["bull_history"],
                 "bear_history": final_state["investment_debate_state"]["bear_history"],

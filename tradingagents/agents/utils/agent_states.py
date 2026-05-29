@@ -1,4 +1,4 @@
-from typing import Annotated
+from typing import Annotated, Any, Dict, Optional
 from typing_extensions import TypedDict
 from langgraph.graph import MessagesState
 
@@ -72,3 +72,24 @@ class AgentState(MessagesState):
     ]
     final_trade_decision: Annotated[str, "Final decision made by the Risk Analysts"]
     past_context: Annotated[str, "Memory log context injected at run start (same-ticker decisions + cross-ticker lessons)"]
+
+    # ── New: intraday / SPY extensions ──────────────────────────────────────
+    intraday_mode: Annotated[bool, "Whether the graph is running in intraday mode"]
+
+    # Regime analyst outputs
+    regime_report: Annotated[str, "Market regime report from RegimeAnalyst"]
+    regime_data: Annotated[Dict[str, Any], "Structured regime data dict"]
+
+    # Microstructure analyst outputs
+    microstructure_report: Annotated[str, "Microstructure signal report"]
+    microstructure_data: Annotated[Dict[str, Any], "Structured microstructure signal dict"]
+
+    # Signal aggregator outputs
+    meta_signal: Annotated[Dict[str, Any], "Aggregated meta-signal from SignalAggregator"]
+    signal_aggregation_report: Annotated[str, "Human-readable signal aggregation report"]
+
+    # Circuit breaker output
+    circuit_breaker_result: Annotated[Dict[str, Any], "Circuit breaker check result"]
+
+    # Optional portfolio context (daily P&L, open positions) for circuit breakers
+    portfolio_state: Annotated[Dict[str, Any], "Portfolio context for risk checks"]
